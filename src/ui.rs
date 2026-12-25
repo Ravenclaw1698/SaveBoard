@@ -153,8 +153,6 @@ struct SaveBoardApp {
     textures: HashMap<i64, TextureHandle>,
     failed_thumbs: HashMap<i64, bool>,
     should_close: Arc<AtomicBool>,
-    opened_at: Instant,
-    ever_focused: bool,
     last_db_check: Instant,
     last_db_ts: i64,
     first_frame: bool,
@@ -179,8 +177,6 @@ impl SaveBoardApp {
             textures: HashMap::new(),
             failed_thumbs: HashMap::new(),
             should_close,
-            opened_at: Instant::now(),
-            ever_focused: false,
             last_db_check: Instant::now(),
             last_db_ts,
             first_frame: true,
@@ -241,16 +237,6 @@ impl eframe::App for SaveBoardApp {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.should_close.load(Ordering::Relaxed) {
-            ctx.send_viewport_cmd(ViewportCommand::Close);
-            return;
-        }
-
-        // Auto-dismiss when clicking outside the popup (after Wayland focus settle)
-        let focused = ctx.input(|i| i.focused);
-        if focused {
-            self.ever_focused = true;
-        } else if self.ever_focused && self.opened_at.elapsed() > Duration::from_millis(320) {
-            self.should_close.store(true, Ordering::SeqCst);
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         }

@@ -146,7 +146,7 @@ configure_hyprland() {
   fi
 
   if ! grep -Fq 'match:title ^(SaveBoard)$' "$rules_file" 2>/dev/null; then
-    printf '\n# SaveBoard floating clipboard popup\nwindowrule = match:title ^(SaveBoard)$, float on, center on, pin on, size 360 450, border_size 0, no_shadow on\n' >> "$rules_file"
+    printf '\n# SaveBoard floating clipboard popup\nwindowrule = match:title ^(SaveBoard)$, float on, center on, pin on, stay_focused on, size 360 450, border_size 0, no_shadow on\n' >> "$rules_file"
     ok "Added floating window rule to $rules_file"
   fi
 

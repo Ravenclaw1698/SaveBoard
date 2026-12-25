@@ -62,7 +62,7 @@ exec-once = $HOME/.local/bin/saveboard --daemon
 bindd = SUPER, V, SaveBoard clipboard manager, exec, $HOME/.local/bin/saveboard
 
 # Floating Windows-style card rule (Hyprland 0.53+)
-windowrule = match:title ^(SaveBoard)$, float on, center on, pin on, size 360 450, border_size 0, no_shadow on
+windowrule = match:title ^(SaveBoard)$, float on, center on, pin on, stay_focused on, size 360 450, border_size 0, no_shadow on
 ```
 
 ### GNOME (Fedora Workstation)
