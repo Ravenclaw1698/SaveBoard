@@ -1,6 +1,10 @@
 # SaveBoard
 
-A lightweight, **Windows `Win + V` style** floating clipboard history popup built for **Linux** (Fedora / Wayland / Hyprland / GNOME / X11) using **Electron, React, TypeScript, Tailwind CSS, and SQLite**.
+A super-lightweight, **pure Rust** **Windows `Win + V` style** floating clipboard history popup for **Linux** (Fedora / Wayland / Hyprland / GNOME / X11).
+
+- **Single native binary** (zero Electron, zero Node.js, zero system GTK `-devel` headers needed)
+- **~2–4 MB idle RAM** — headless Rust background watcher (`saveboard --daemon`), on-demand native GPU popup that exits cleanly after you click an item
+- **Instant `Super + V` popup (`360×450`)** — single-click any item (or press `Enter`) to copy it back and close immediately
 
 ## One-Line Install (Linux)
 
@@ -22,27 +26,26 @@ curl -fsSL https://raw.githubusercontent.com/Ravenclaw1698/SaveBoard/main/instal
 
 ## Features
 
-- **Compact Floating Popup (`360×450`)**: Press `Super + V` to open your clipboard history anywhere; single-click any item (or press `Enter`) to copy it back and immediately dismiss the popup.
-- **Text, Links, Color Swatches & Screenshots**: Captures text, URLs, `#hex` / `rgb()` / `hsl()` color values (with live swatches), code snippets, and images/screenshots (with thumbnails).
-- **Pin & Clear All**: Pin frequently used items to the top so they stay safe when you click **Clear all**.
-- **Native Wayland Engine**: Uses `wl-paste --watch` and `wl-copy` so clipboard monitoring runs silently in the background and copied items stay pasteable after closing the popup. Automatically skips sensitive password-manager clipboard hints (`CLIPBOARD_STATE=sensitive` and `x-kde-passwordManagerHint`), with automatic Electron fallback on X11.
-- **Local SQLite History**: Stores clips persistently in `~/.local/share/saveboard/saveboard.db` (WAL mode) with automatic thumbnail/image management.
-- **Reboot-Proof Background Autostart**: Installs a standalone runtime under `~/.local/share/saveboard/app` with Hyprland `exec-once` and XDG autostart (`~/.config/autostart/saveboard.desktop`) so `Super + V` always works right after login.
+- **Windows `Win + V` Simplicity**: Compact floating card with **Clipboard**, **Clear all**, slim instant search, and clickable cards.
+- **Text, Links, Color Swatches & Screenshots**: Captures text, URLs, `#hex` / `rgb()` / `hsl()` colors (with live color swatches), code snippets, and screenshots/images (with thumbnails).
+- **Pin & Delete**: Hover any card to pin favorites (kept across **Clear all**) or delete individual entries.
+- **Native Wayland Engine**: Uses `wl-paste --watch` and `wl-copy` so clipboard capture runs silently in the background and copied items stay pasteable after closing the popup. Automatically skips sensitive password-manager hints (`CLIPBOARD_STATE=sensitive` and `x-kde-passwordManagerHint`), with `xclip` fallback on X11.
+- **Bundled SQLite Storage**: Persists history in `~/.local/share/saveboard/saveboard.db` (WAL mode) with automatic thumbnail/image cleanup.
+- **Always-On After Reboot**: Installs directly to `~/.local/bin/saveboard` with Hyprland `exec-once` and XDG autostart (`~/.config/autostart/saveboard.desktop`).
 
 ## Requirements
 
-- `git`, `node` (18+), `npm`, `python3`
+- `git`, `gcc` (C compiler), and Rust (`install.sh` installs minimal `rustup` automatically if missing)
 - `wl-clipboard` on Wayland (`sudo dnf install wl-clipboard` on Fedora, `sudo apt install wl-clipboard` on Ubuntu/Debian, `sudo pacman -S wl-clipboard` on Arch)
 
-## Manual Install
+## Manual Build & Install
 
 ```bash
 git clone https://github.com/Ravenclaw1698/SaveBoard.git
 cd SaveBoard
-npm install
-npm run build
+cargo build --release
 ./scripts/install-desktop.sh
-~/.local/bin/saveboard --daemon
+~/.local/bin/saveboard --daemon &
 ```
 
 ## Manual Shortcut Setup (`Super + V`)
@@ -74,15 +77,15 @@ Open **Settings → Keyboard → View and Customize Shortcuts → Custom Shortcu
 
 | Key | Action |
 | --- | --- |
-| Click / `Enter` | Copy item and hide popup |
+| Click / `Enter` | Copy item and close popup |
 | `↑` / `↓` or `Ctrl+K` / `Ctrl+J` | Move selection |
 | Type anywhere | Filter history |
-| `Esc` | Clear search / Hide popup |
+| `Esc` | Clear search / Close popup |
 
-## Development
+## CLI Usage
 
 ```bash
-npm run dev       # Vite HMR + Electron
-npm run typecheck # TypeScript check
-npm run build     # Production build
+saveboard             # Toggle floating clipboard popup
+saveboard --daemon    # Run lightweight headless clipboard watcher
+saveboard --quit      # Stop popup and background daemon
 ```

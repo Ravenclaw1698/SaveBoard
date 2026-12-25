@@ -5,41 +5,51 @@ SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
 SRC_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+TARGET_DIR="${CARGO_TARGET_DIR:-$SRC_DIR/target}"
+BIN_SRC="$TARGET_DIR/release/saveboard"
+BIN_DEST="$HOME/.local/bin/saveboard"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/saveboard"
-INSTALL_DIR="$DATA_DIR/app"
-TOGGLE_SCRIPT="$INSTALL_DIR/scripts/saveboard-toggle.sh"
 ICON_PATH="$DATA_DIR/saveboard-icon-128.png"
 
-# Ensure latest production build exists
-if [[ ! -f "$SRC_DIR/dist-electron/main.cjs" || ! -f "$SRC_DIR/dist/index.html" ]]; then
-  (cd "$SRC_DIR" && npm run build)
+if [[ ! -x "$BIN_SRC" ]]; then
+  echo "Release binary not found at $BIN_SRC — building with cargo..."
+  (cd "$SRC_DIR" && cargo build --release)
 fi
 
-# Install standalone runtime onto /home (always mounted at boot, independent of external drives)
-mkdir -p "$INSTALL_DIR/scripts" "$INSTALL_DIR/node_modules" "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.config/autostart"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.config/autostart" "$DATA_DIR"
 
-rm -rf "$INSTALL_DIR/dist" "$INSTALL_DIR/dist-electron"
-cp -a "$SRC_DIR/dist" "$INSTALL_DIR/dist"
-cp -a "$SRC_DIR/dist-electron" "$INSTALL_DIR/dist-electron"
-cp -a "$SRC_DIR/package.json" "$INSTALL_DIR/package.json"
-cp -a "$SRC_DIR/scripts/saveboard-toggle.sh" "$TOGGLE_SCRIPT"
-chmod +x "$TOGGLE_SCRIPT"
-
-# Copy native Electron runtime if missing or outdated
-if [[ ! -x "$INSTALL_DIR/node_modules/electron/dist/electron" ]]; then
-  rm -rf "$INSTALL_DIR/node_modules/electron"
-  cp -a "$SRC_DIR/node_modules/electron" "$INSTALL_DIR/node_modules/electron"
+# Stop old Rust or legacy Electron daemon before replacing binary
+if [[ -x "$BIN_DEST" ]]; then
+  "$BIN_DEST" --quit >/dev/null 2>&1 || true
 fi
+if [[ -S "${XDG_RUNTIME_DIR:-/tmp}/saveboard.sock" ]]; then
+  python3 - "${XDG_RUNTIME_DIR:-/tmp}/saveboard.sock" <<'PY' >/dev/null 2>&1 || true
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(1)
+try:
+    s.connect(sys.argv[1])
+    s.sendall(b"quit\n")
+    s.recv(16)
+finally:
+    s.close()
+PY
+fi
+sleep 0.3
 
-# Symlink ~/.local/bin/saveboard to the permanent /home runtime
-ln -sf "$TOGGLE_SCRIPT" "$HOME/.local/bin/saveboard"
+# Remove legacy Electron runtime (~276 MB) if present
+rm -rf "$DATA_DIR/app"
+
+# Install single native Rust binary directly to ~/.local/bin/saveboard
+rm -f "$BIN_DEST"
+install -m 0755 "$BIN_SRC" "$BIN_DEST"
 
 # Desktop app launcher
 cat > "$HOME/.local/share/applications/saveboard.desktop" <<EOF
 [Desktop Entry]
 Name=SaveBoard
-Comment=Windows-style Floating Clipboard History
-Exec=$HOME/.local/bin/saveboard
+Comment=Lightweight Rust Floating Clipboard History
+Exec=$BIN_DEST
 Icon=$ICON_PATH
 Terminal=false
 Type=Application
@@ -48,12 +58,12 @@ Keywords=clipboard;paste;history;
 StartupWMClass=saveboard
 EOF
 
-# XDG Autostart (covers GNOME / KDE / other desktops on reboot)
+# XDG Autostart (covers GNOME / KDE / XFCE on reboot)
 cat > "$HOME/.config/autostart/saveboard.desktop" <<EOF
 [Desktop Entry]
 Name=SaveBoard Daemon
-Comment=Start SaveBoard clipboard manager silently on login
-Exec=$HOME/.local/bin/saveboard --daemon
+Comment=Start SaveBoard clipboard watcher silently on login
+Exec=$BIN_DEST --daemon
 Icon=$ICON_PATH
 Terminal=false
 Type=Application
@@ -61,6 +71,6 @@ X-GNOME-Autostart-enabled=true
 NoDisplay=true
 EOF
 
-echo "Installed standalone runtime: $INSTALL_DIR"
-echo "Installed CLI command:        $HOME/.local/bin/saveboard"
+echo "Installed native Rust binary: $BIN_DEST ($(du -h "$BIN_DEST" | cut -f1))"
+echo "Installed desktop launcher:   $HOME/.local/share/applications/saveboard.desktop"
 echo "Installed autostart entry:    $HOME/.config/autostart/saveboard.desktop"
